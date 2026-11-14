@@ -7,6 +7,7 @@ export async function fridgeView({ main, setTitle }) {
   setTitle('冷蔵庫');
   const ingredients = sortIngredients(await getAll('ingredients'));
   let query = '';
+  const openGroups = new Set(); // この画面にいる間だけ、開いたグループを覚えておく
 
   main.innerHTML = `
     <div class="toolbar">
@@ -33,7 +34,16 @@ export async function fridgeView({ main, setTitle }) {
     let html = '';
     for (const g of GROUPS) {
       const items = normal.filter((i) => i.group === g);
-      if (items.length) html += `<h2>${esc(g)}</h2><div class="stock-list">${items.map(row).join('')}</div>`;
+      if (!items.length) continue;
+      const have = items.filter((i) => i.inStock).length;
+      // 開いた画面では全部閉じている。検索中は該当するグループを開く
+      const open = query || openGroups.has(g);
+      html += `
+        <details class="group" data-group="${esc(g)}"${open ? ' open' : ''}>
+          <summary><span class="group-name">${esc(g)}</span>
+            <span class="muted small">${have ? `${have}品ある` : ''}</span></summary>
+          <div class="stock-list">${items.map(row).join('')}</div>
+        </details>`;
     }
     if (staples.length) {
       html += `
@@ -48,15 +58,19 @@ export async function fridgeView({ main, setTitle }) {
   }
 
   main.querySelector('#q').addEventListener('input', (e) => { query = e.target.value; draw(); });
+  // グループを開いた/閉じたことを覚える(検索中の自動オープンは覚えない)
+  list.addEventListener('toggle', (e) => {
+    const g = e.target.dataset && e.target.dataset.group;
+    if (!g || query) return;
+    if (e.target.open) openGroups.add(g); else openGroups.delete(g);
+  }, true);
   list.addEventListener('click', async (e) => {
     const btn = e.target.closest('.stock-row');
     if (!btn) return;
     const ing = ingredients.find((i) => i.id === btn.dataset.id);
     ing.inStock = !ing.inStock;
     await put('ingredients', ing);
-    btn.outerHTML = row(ing);
-    // 常備品の「品切れ」数を更新するため、常備品のときは全体を描き直す
-    if (ing.isStaple) draw();
+    draw(); // 「○品ある」「○品切れ」の数も更新する
   });
   draw();
 }

@@ -1,7 +1,7 @@
 // 共通の小道具
 
 export const CATEGORIES = ['主菜', '副菜', '汁物', '主食', 'その他'];
-export const GROUPS = ['野菜', '肉', '魚', '卵・乳製品', '調味料', 'その他'];
+export const GROUPS = ['肉', '魚', '野菜', '卵・乳製品', 'その他', '調味料'];
 
 /** HTMLに文字を入れるときの安全対策(記号を無害な形にする) */
 export function esc(text) {

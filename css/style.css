@@ -153,6 +153,18 @@ textarea { min-height: auto; }
 .stock-row.on { color: var(--text); border-color: var(--accent); background: var(--accent-soft); }
 .stock-row.on .check { background: var(--accent); border-color: var(--accent); }
 .stock-row.on .state { color: var(--accent); font-weight: bold; }
+/* グループの開閉(アコーディオン)。右端の ▼ で開いているか分かる */
+.group { margin-top: 8px; border: 1px solid var(--line); border-radius: 12px; padding: 0 12px; background: var(--surface); }
+.group summary, .staples summary { list-style: none; position: relative; padding-right: 32px; }
+.group summary::-webkit-details-marker, .staples summary::-webkit-details-marker { display: none; }
+.group summary::after, .staples summary::after {
+  content: '▼'; position: absolute; right: 4px; top: 50%; transform: translateY(-50%) rotate(-90deg);
+  color: var(--muted); font-size: 0.8rem; transition: transform 0.15s;
+}
+.group[open] summary::after, .staples[open] summary::after { transform: translateY(-50%); }
+.group summary { min-height: 52px; display: flex; align-items: center; gap: 10px; cursor: pointer; }
+.group-name { font-weight: bold; font-size: 1.05rem; }
+.group .stock-list { margin: 0 0 12px; }
 .staples { margin-top: 24px; border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; background: #fbfaf7; }
 .staples summary { min-height: 44px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-weight: bold; cursor: pointer; }
 .staples summary .muted { width: 100%; font-weight: normal; }
