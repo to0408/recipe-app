@@ -1,6 +1,6 @@
 // 材料の追加・編集画面(名前・別名・グループ・常備品)
 import { get, getAll, put, remove } from '../db.js';
-import { normalize } from '../search.js';
+import { normalize, hasKanji } from '../search.js';
 import { esc, uid, GROUPS, toast } from '../util.js';
 
 export async function ingredientFormView({ main, setTitle }, id) {
@@ -20,6 +20,8 @@ export async function ingredientFormView({ main, setTitle }, id) {
     <form id="form" class="form" novalidate>
       <label>正式名 <span class="must-mark">必須</span>
         <input name="name" value="${esc(ing.name)}" autocomplete="off" placeholder="例: 玉ねぎ"></label>
+      <label>読み <span class="muted small" id="kana-note"></span>
+        <input name="kana" value="${esc(ing.kana || '')}" autocomplete="off" placeholder="例: たまねぎ"></label>
       <label>別名 <span class="muted small">「、」で区切って複数入れられます</span>
         <input name="aliases" value="${esc(ing.aliases.join('、'))}" autocomplete="off" placeholder="例: たまねぎ、オニオン"></label>
       <label>グループ
@@ -39,6 +41,17 @@ export async function ingredientFormView({ main, setTitle }, id) {
         </div>` : ''}
     </form>`;
 
+  // 名前に漢字があるときだけ、読みを必須にする
+  const nameInput = main.querySelector('input[name=name]');
+  const kanaNote = main.querySelector('#kana-note');
+  const updateKanaNote = () => {
+    kanaNote.innerHTML = hasKanji(nameInput.value)
+      ? '<span class="must-mark">必須</span> 並び順に使います(ひらがな)'
+      : '空なら名前から自動で付けます';
+  };
+  nameInput.addEventListener('input', updateKanaNote);
+  updateKanaNote();
+
   const back = () => history.length > 1 ? history.back() : (location.hash = '#/settings');
   main.querySelector('#cancel').addEventListener('click', back);
 
@@ -49,6 +62,9 @@ export async function ingredientFormView({ main, setTitle }, id) {
     const name = fd.get('name').trim();
     const aliases = fd.get('aliases').split(/[、,，]/).map((s) => s.trim()).filter(Boolean);
     if (!name) { err.textContent = '正式名を入れてください。'; err.hidden = false; return; }
+    const kana = normalize(fd.get('kana')) || (hasKanji(name) ? '' : normalize(name));
+    if (!kana) { err.textContent = '漢字を含む名前なので、読みをひらがなで入れてください。'; err.hidden = false; return; }
+    if (hasKanji(kana)) { err.textContent = '読みはひらがなで入れてください。'; err.hidden = false; return; }
 
     // 他の材料と名前・別名がかぶっていないか
     const mine = [name, ...aliases].map(normalize);
@@ -59,6 +75,7 @@ export async function ingredientFormView({ main, setTitle }, id) {
       ...ing,
       id: ing.id || uid(),
       name,
+      kana,
       aliases,
       group: fd.get('group'),
       isStaple: fd.get('isStaple') === 'on',

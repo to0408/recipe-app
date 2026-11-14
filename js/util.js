@@ -1,4 +1,5 @@
 // 共通の小道具
+import { readingOf } from './search.js';
 
 export const CATEGORIES = ['主菜', '副菜', '汁物', '主食', 'その他'];
 export const GROUPS = ['肉', '魚', '野菜', '卵・乳製品', 'その他', '調味料'];
@@ -18,10 +19,12 @@ export function stars(rating) {
   return `<span class="stars">${'★'.repeat(rating)}${'☆'.repeat(5 - rating)}</span>`;
 }
 
-/** 材料を「材料マスタの並び(グループ順 → 名前順)」に並べる */
+/** 材料を「材料マスタの並び(グループ順 → 読みの五十音順)」に並べる */
 export function sortIngredients(list) {
   return [...list].sort((a, b) =>
-    GROUPS.indexOf(a.group) - GROUPS.indexOf(b.group) || a.name.localeCompare(b.name, 'ja'));
+    GROUPS.indexOf(a.group) - GROUPS.indexOf(b.group)
+    || readingOf(a).localeCompare(readingOf(b), 'ja')
+    || a.name.localeCompare(b.name, 'ja'));
 }
 
 /** ちょっとしたお知らせを画面下に出す */

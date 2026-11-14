@@ -17,7 +17,8 @@
 <ul id="results"></ul>
 <script type="module">
 import { judgeRecipes } from '../js/judge.js';
-import { normalize, searchIngredients, findExact } from '../js/search.js';
+import { normalize, searchIngredients, findExact, hasKanji } from '../js/search.js';
+import { sortIngredients } from '../js/util.js';
 
 const results = [];
 function test(name, fn) {
@@ -116,6 +117,28 @@ test('検索: ひらがな/カタカナの違いを無視する', () => {
 test('検索: 別名でも引ける', () => {
   eq(searchIngredients(master({}), 'おにおん').map((x) => x.id), ['onion']);
   eq(findExact(master({}), 'タマネギ').id, 'onion');
+});
+
+test('並び順: 漢字の材料も読みの五十音順に並ぶ', () => {
+  const list = [
+    { name: '玉ねぎ', kana: 'たまねぎ', group: '野菜' },
+    { name: 'キャベツ', group: '野菜' },
+    { name: '大根', kana: 'だいこん', group: '野菜' },
+    { name: 'にんじん', group: '野菜' },
+    { name: '鶏もも肉', kana: 'とりももにく', group: '肉' },
+  ];
+  // 国語辞典と同じく濁点は後回しで比べるので、だいこん(た・い…)はたまねぎ(た・ま…)より前
+  eq(sortIngredients(list).map((x) => x.name), ['鶏もも肉', 'キャベツ', '大根', '玉ねぎ', 'にんじん']);
+});
+
+test('検索: 読みでも候補に出る(ぶたこま → 豚こま切れ肉)', () => {
+  const list = [{ id: 'p', name: '豚こま切れ肉', kana: 'ぶたこまぎれにく', aliases: ['豚こま'] }];
+  eq(searchIngredients(list, 'ぶたこま').map((x) => x.id), ['p']);
+  eq(findExact(list, 'ぶたこまぎれにく'), null); // 読みでは自動選択しない(鮭と酒のように重なるため)
+});
+
+test('漢字の判定', () => {
+  eq([hasKanji('玉ねぎ'), hasKanji('キャベツ'), hasKanji('たまねぎ')], [true, false, false]);
 });
 
 const ok = results.filter((x) => x.ok).length;

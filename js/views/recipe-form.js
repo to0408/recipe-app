@@ -1,6 +1,6 @@
 // レシピ登録・編集画面
 import { get, getAll, put } from '../db.js';
-import { searchIngredients, findExact } from '../search.js';
+import { searchIngredients, findExact, normalize, hasKanji } from '../search.js';
 import { esc, uid, CATEGORIES, GROUPS, toast } from '../util.js';
 
 export async function recipeFormView({ main, setTitle }, id) {
@@ -88,6 +88,7 @@ export async function recipeFormView({ main, setTitle }, id) {
         h.aliases && h.aliases.length ? ` <span class="muted small">${esc(h.aliases.join('・'))}</span>` : ''}</button>`).join('')}
       <div class="new-ing">
         <span>「${esc(text)}」を新しい材料として追加:</span>
+        ${hasKanji(text) ? '<input class="new-kana" placeholder="読み(ひらがな)" autocomplete="off">' : ''}
         <select class="new-group">${GROUPS.map((g) => `<option>${g}</option>`).join('')}</select>
         <button type="button" class="btn small new-add">追加</button>
       </div>`;
@@ -135,8 +136,15 @@ export async function recipeFormView({ main, setTitle }, id) {
       const name = row.text.trim();
       const dup = findExact(ingredients, name);
       if (dup) { choose(rowEl, row, dup); return; }
+      const kanaInput = rowEl.querySelector('.new-kana');
+      const kana = kanaInput ? normalize(kanaInput.value) : normalize(name);
+      if (!kana || hasKanji(kana)) {
+        toast('読みをひらがなで入れてください');
+        kanaInput.focus();
+        return;
+      }
       const ing = {
-        id: uid(), name, aliases: [], group: rowEl.querySelector('.new-group').value, isStaple: false, inStock: false,
+        id: uid(), name, kana, aliases: [], group: rowEl.querySelector('.new-group').value, isStaple: false, inStock: false,
       };
       await put('ingredients', ing);
       ingredients.push(ing);

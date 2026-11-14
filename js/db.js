@@ -1,6 +1,7 @@
 // データ保存(ブラウザ内のデータベース IndexedDB)
 import { SEED_INGREDIENTS } from './seed.js';
 import { uid } from './util.js';
+import { normalize, hasKanji } from './search.js';
 
 const DB_NAME = 'recipe-app';
 const DB_VERSION = 1;
@@ -48,11 +49,15 @@ export const setSetting = (key, value) => put('settings', { key, value });
 /** 初回起動時に、よく使う材料と常備品を登録する */
 export async function init() {
   await open();
-  if (await get('settings', 'seeded')) return;
+  if (await get('settings', 'seeded')) {
+    await addMissingReadings();
+    return;
+  }
   for (const s of SEED_INGREDIENTS) {
     await put('ingredients', {
       id: uid(),
       name: s.name,
+      kana: s.kana || normalize(s.name),
       aliases: s.aliases || [],
       group: s.group,
       isStaple: !!s.isStaple,
@@ -60,4 +65,14 @@ export async function init() {
     });
   }
   await setSetting('seeded', true);
+}
+
+/** 「読み」ができる前に登録した材料に、読みを付ける(初期材料は用意した読み、かなだけの名前は名前から) */
+async function addMissingReadings() {
+  const seedKana = new Map(SEED_INGREDIENTS.map((s) => [s.name, s.kana || normalize(s.name)]));
+  for (const ing of await getAll('ingredients')) {
+    if (ing.kana) continue;
+    const kana = seedKana.get(ing.name) || (hasKanji(ing.name) ? '' : normalize(ing.name));
+    if (kana) await put('ingredients', { ...ing, kana });
+  }
 }

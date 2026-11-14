@@ -126,6 +126,7 @@ textarea { min-height: auto; }
 .new-ing { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; background: #fbfaf7; }
 .new-ing span { width: 100%; font-size: 0.9rem; }
 .new-ing select { width: auto; flex: 1; min-height: 40px; }
+.new-ing .new-kana { width: 100%; min-height: 40px; }
 
 /* カード(レシピ) */
 .card {
