@@ -21,7 +21,8 @@ import { judgeRecipes, recipesUsing } from '../js/judge.js';
 import { normalize, searchIngredients, findExact, hasKanji } from '../js/search.js';
 import { sortIngredients } from '../js/util.js';
 import { buildBackup, validateBackup, backupFileName } from '../js/backup.js';
-import { buildPrompt, parseReply, matchIngredients } from '../js/import.js';
+import { buildPrompt, parseReply, matchIngredients, buildStockPrompt, parseStockReply, matchStock } from '../js/import.js';
+import { addItems, addByName, listToText } from '../js/shopping.js';
 
 const results = [];
 function test(name, fn) {
@@ -265,6 +266,49 @@ test('取り込み: カテゴリーが一覧にないときは「その他」、
 test('依頼文に材料マスタの名前が入る', () => {
   const p = buildPrompt(master({}));
   if (!p.includes('鶏もも肉、卵、玉ねぎ')) throw new Error('マスタの名前が入っていない');
+});
+
+// ---- 写真から在庫を入力 ----
+test('在庫の読み取り: マスタにあるものとないものに分ける', () => {
+  const res = parseStockReply('```json\n{"items":[{"name":"たまねぎ"},{"name":"卵"},{"name":"卵"},{"name":"ヨーグルト","kana":"よーぐると","group":"卵・乳製品"}]}\n```');
+  eq(res.ok, true);
+  const { found, fresh } = matchStock(res.items, master({}));
+  eq(found.map((i) => i.id), ['onion', 'egg']);
+  eq(fresh.map((i) => [i.name, i.group]), [['ヨーグルト', '卵・乳製品']]);
+});
+
+test('在庫の読み取り: 食材がない返事は断る', () => {
+  eq(parseStockReply('{"items":[]}').ok, false);
+  eq(parseStockReply('{"name":"親子丼"}').ok, false);
+});
+
+test('在庫の依頼文に材料マスタの名前が入る', () => {
+  if (!buildStockPrompt(master({})).includes('鶏もも肉、卵、玉ねぎ')) throw new Error('マスタの名前が入っていない');
+});
+
+// ---- 買い物リスト ----
+test('買い物リスト: まだ買っていない同じ材料は足さない', () => {
+  const m = master({});
+  let { list, added } = addItems([], [m[0], m[2]]);
+  eq(added.length, 2);
+  ({ list, added } = addItems(list, [m[0]]));
+  eq([added.length, list.length], [0, 2]);
+  // 買ったあとなら、もう一度足せる
+  list = list.map((x) => (x.ingredientId === 'chicken' ? { ...x, checked: true } : x));
+  ({ list, added } = addItems(list, [m[0]]));
+  eq([added.length, list.length], [1, 3]);
+});
+
+test('買い物リスト: 名前で足すと、マスタにあれば材料として足す', () => {
+  const m = master({});
+  let { list } = addByName([], 'たまねぎ', m);
+  ({ list } = addByName(list, 'ラップ', m));
+  eq(list.map((x) => [x.ingredientId, x.name]), [['onion', '玉ねぎ'], [null, 'ラップ']]);
+});
+
+test('買い物リスト: 送る文章は買っていないものだけ', () => {
+  const list = [{ name: '卵', checked: false }, { name: '牛乳', checked: true }, { name: 'ラップ', checked: false }];
+  eq(listToText(list), '・卵\n・ラップ');
 });
 
 const ok = results.filter((x) => x.ok).length;

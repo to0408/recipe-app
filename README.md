@@ -29,7 +29,7 @@
 
 ## テスト
 
-サーバーを起動したまま http://localhost:8000/tests/test.html を開くと、作れる判定・書き出し/読み込み・Claudeからの取り込み・食材から探すのテスト結果が出ます(すべて「合格」になればOK)。
+サーバーを起動したまま http://localhost:8000/tests/test.html を開くと、作れる判定・書き出し/読み込み・Claudeからの取り込み・食材から探す・買い物リストのテスト結果が出ます(すべて「合格」になればOK)。
 
 ## アプリを更新したとき
 
@@ -52,6 +52,8 @@
 | `js/util.js` | 共通の小道具 |
 | `js/photo.js` | 写真の縮小と拡大表示 |
 | `js/backup.js` | 書き出し/読み込みの形とチェック |
-| `js/import.js` | Claudeへの依頼文と、返事(JSON)の読み取り |
+| `js/import.js` | Claudeへの依頼文と、返事(JSON)の読み取り(レシピ・在庫) |
+| `js/shopping.js` | 買い物リストの出し入れ |
+| `js/views/shopping.js` | 買い物リスト画面 |
 | `js/views/` | 画面ごとのファイル |
 | `tests/test.html` | 判定ロジック・書き出し/読み込みのテスト |

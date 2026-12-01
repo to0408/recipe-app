@@ -1,7 +1,7 @@
 // オフラインでも開けるようにするための仕組み(Service Worker)
 // アプリのファイルをスマホに保存しておき、電波がなくてもそこから表示する。
 // ファイルを変えたら VERSION の数字を1つ上げる(古い保存分が入れ替わる)。
-const VERSION = 3;
+const VERSION = 4;
 const CACHE = `recipe-app-v${VERSION}`;
 
 const FILES = [
@@ -17,6 +17,7 @@ const FILES = [
   './js/photo.js',
   './js/search.js',
   './js/seed.js',
+  './js/shopping.js',
   './js/util.js',
   './js/views/cook.js',
   './js/views/fridge.js',
@@ -25,6 +26,7 @@ const FILES = [
   './js/views/recipe-form.js',
   './js/views/recipes.js',
   './js/views/settings.js',
+  './js/views/shopping.js',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/icon-maskable-512.png',

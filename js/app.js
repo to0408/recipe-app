@@ -7,6 +7,7 @@ import { recipeDetailView } from './views/recipe-detail.js';
 import { recipeFormView } from './views/recipe-form.js';
 import { settingsView } from './views/settings.js';
 import { ingredientFormView } from './views/ingredient-form.js';
+import { shoppingView } from './views/shopping.js';
 
 // [URLの形, 画面, 下のタブのどれを光らせるか]
 const routes = [
@@ -16,6 +17,7 @@ const routes = [
   [/^#\/recipe\/new$/, recipeFormView, 'recipes'],
   [/^#\/recipe\/([^/]+)\/edit$/, recipeFormView, 'recipes'],
   [/^#\/recipe\/([^/]+)$/, recipeDetailView, 'recipes'],
+  [/^#\/shopping$/, shoppingView, 'shopping'],
   [/^#\/settings$/, settingsView, 'settings'],
   [/^#\/ingredient\/new$/, ingredientFormView, 'settings'],
   [/^#\/ingredient\/([^/]+)$/, ingredientFormView, 'settings'],

@@ -2,7 +2,8 @@
 import { getAll, getSetting } from '../db.js';
 import { judgeRecipes, recipesUsing } from '../judge.js';
 import { searchIngredients } from '../search.js';
-import { esc, stars, categoryChips } from '../util.js';
+import { esc, stars, categoryChips, toast } from '../util.js';
+import { loadList, saveList, addItems } from '../shopping.js';
 
 let selectedCategory = 'すべて'; // 画面を移っても絞り込みを覚えておく
 let pickedIds = []; // 「食材から探す」で選んだ材料(画面を移っても覚えておく)
@@ -36,6 +37,14 @@ export async function cookView({ main, setTitle }) {
       ${extra}
     </a>`;
 
+  // 足りない材料があるカードには、買い物リストへ送るボタンを付ける
+  const withListBtn = (html, missing) => {
+    const known = missing.filter((m) => byId.has(m.id));
+    if (!known.length) return html;
+    return `<div class="card-wrap">${html}
+      <button type="button" class="to-list-mini" data-ids="${esc(known.map((m) => m.id).join(','))}">🛒 足りない材料を買い物リストへ</button></div>`;
+  };
+
   function drawSuggest() {
     const hits = searchIngredients(ingredients.filter((i) => !pickedIds.includes(i.id)), q.value);
     sug.innerHTML = hits.map((ing) => `
@@ -60,11 +69,11 @@ export async function cookView({ main, setTitle }) {
       body = `
         <section>
           <h2>${names}を使うレシピ <span class="count">${hits.length}</span></h2>
-          ${hits.length ? hits.map(({ recipe, missing, optionalOnly }) => card(recipe, `
+          ${hits.length ? hits.map(({ recipe, missing, optionalOnly }) => withListBtn(card(recipe, `
             <div class="${missing.length ? 'missing' : 'ready'}">${missing.length
               ? `${missing.length <= maxMissing ? 'あと' : '足りない: '}${missing.length}つ(${missing.map((m) => esc(m.name)).join('、')})`
               : '今作れる'}</div>
-            ${optionalOnly.length ? `<div class="muted small">${optionalOnly.map((id) => esc(byId.get(id).name)).join('、')}は任意の材料</div>` : ''}`)).join('')
+            ${optionalOnly.length ? `<div class="muted small">${optionalOnly.map((id) => esc(byId.get(id).name)).join('、')}は任意の材料</div>` : ''}`), missing)).join('')
             : `<p class="muted">${selectedCategory === 'すべて' ? '' : `「${esc(selectedCategory)}」の中に、`}この材料を使うレシピはありません</p>`}
         </section>`;
     } else {
@@ -78,8 +87,8 @@ export async function cookView({ main, setTitle }) {
         </section>
         <section>
           <h2>あと少し <span class="count">${almost.length}</span></h2>
-          ${almost.length ? almost.map(({ recipe, missing }) => card(recipe,
-            `<div class="missing">あと${missing.length}つ: ${missing.map((m) => esc(m.name)).join('、')}</div>`)).join('')
+          ${almost.length ? almost.map(({ recipe, missing }) => withListBtn(card(recipe,
+            `<div class="missing">あと${missing.length}つ: ${missing.map((m) => esc(m.name)).join('、')}</div>`), missing)).join('')
             : `<p class="muted">ありません(足りない材料が${maxMissing}つまでのレシピを表示します)</p>`}
         </section>`;
     }
@@ -116,7 +125,15 @@ export async function cookView({ main, setTitle }) {
     drawPicked();
     drawResults();
   });
-  results.addEventListener('click', (e) => {
+  results.addEventListener('click', async (e) => {
+    const toList = e.target.closest('.to-list-mini');
+    if (toList) {
+      const items = toList.dataset.ids.split(',').map((id) => byId.get(id)).filter(Boolean);
+      const { list, added } = addItems(await loadList(), items);
+      await saveList(list);
+      toast(added.length ? `買い物リストに${added.length}品入れました` : 'もう買い物リストに入っています');
+      return;
+    }
     const chip = e.target.closest('.chip');
     if (!chip) return;
     selectedCategory = chip.dataset.cat;

@@ -65,7 +65,7 @@ export async function replaceAll({ recipes, ingredients, settings }) {
   });
 }
 
-export const DEFAULT_SETTINGS = { maxMissing: 2, serverUrl: '', serverKey: '' };
+export const DEFAULT_SETTINGS = { maxMissing: 2, serverUrl: '', serverKey: '', shoppingList: [] };
 
 export async function getSetting(key) {
   const row = await get('settings', key);
