@@ -35,8 +35,7 @@ export async function settingsView({ main, setTitle }) {
         <label class="btn" id="import-label">読み込む(今のデータと入れ替え)
           <input type="file" id="import" accept=".json,application/json" hidden></label>
       </div>
-    </section>
-    <p class="muted small">中継サーバー(写真の読み取り)の設定は、段階4で追加します。</p>`;
+    </section>`;
 
   main.querySelector('#max').addEventListener('change', async (e) => {
     await setSetting('maxMissing', Number(e.target.value));

@@ -21,6 +21,7 @@ import { judgeRecipes } from '../js/judge.js';
 import { normalize, searchIngredients, findExact, hasKanji } from '../js/search.js';
 import { sortIngredients } from '../js/util.js';
 import { buildBackup, validateBackup, backupFileName } from '../js/backup.js';
+import { buildPrompt, parseReply, matchIngredients } from '../js/import.js';
 
 const results = [];
 function test(name, fn) {
@@ -180,6 +181,69 @@ test('読み込み: 材料マスタにない材料を使うレシピがあれば
 
 test('書き出しファイル名は日付入り', () => {
   eq(backupFileName(new Date(2026, 11, 1)), 'recipe-app-backup-20261201.json');
+});
+
+// ---- Claude で読み取った内容の取り込み ----
+const reply = `はい、読み取りました。
+\`\`\`json
+{
+  "name": "親子丼",
+  "category": "主菜",
+  "servings": "2",
+  "ingredients": [
+    { "name": "鶏もも肉", "amount": "200g", "required": true, "kana": "とりももにく", "group": "肉" },
+    { "name": "タマネギ", "amount": "1/2個", "required": true, "kana": "たまねぎ", "group": "野菜" },
+    { "name": "卵", "amount": "3個", "required": true },
+    { "name": "卵", "amount": "1個" },
+    { "name": "三つ葉", "amount": "適量", "required": false },
+    { "name": "めんつゆ", "amount": "大さじ3", "required": true, "kana": "メンツユ", "group": "調味料" },
+    { "name": "白だし", "amount": "少々", "required": true, "kana": "白だし", "group": "なぞ" }
+  ],
+  "steps": ["玉ねぎを切る", " ", "煮る"],
+  "sourceUrl": ""
+}
+\`\`\`
+ご確認ください。`;
+
+test('取り込み: 説明文つきの返事からJSONを取り出せる', () => {
+  const res = parseReply(reply);
+  eq(res.ok, true);
+  eq([res.data.name, res.data.category, res.data.servings], ['親子丼', '主菜', 2]);
+  eq(res.data.steps, ['玉ねぎを切る', '煮る']);
+});
+
+test('取り込み: 重複した材料は1つにまとめ、読みはひらがなにそろえる', () => {
+  const ings = parseReply(reply).data.ingredients;
+  eq(ings.map((i) => i.name), ['鶏もも肉', 'タマネギ', '卵', '三つ葉', 'めんつゆ', '白だし']);
+  eq(ings.find((i) => i.name === 'めんつゆ').kana, 'めんつゆ');
+  eq(ings.find((i) => i.name === '白だし').kana, ''); // 漢字の読みは使わない
+  eq(ings.find((i) => i.name === '白だし').group, 'その他'); // 知らないグループは「その他」
+  eq(ings.find((i) => i.name === '三つ葉').required, false);
+});
+
+test('取り込み: マスタの名前・別名に合わせ、合わないものは新規候補にする', () => {
+  const rows = matchIngredients(parseReply(reply).data.ingredients, master({}));
+  eq(rows.map((x) => [x.ingredientId, x.text]), [
+    ['chicken', '鶏もも肉'], ['onion', '玉ねぎ'], ['egg', '卵'], ['mitsuba', '三つ葉'], [null, 'めんつゆ'], [null, '白だし'],
+  ]);
+  eq(rows[4].newGroup, '調味料');
+});
+
+test('取り込み: 壊れた返事・空の返事は断る', () => {
+  eq(parseReply('').ok, false);
+  eq(parseReply('すみません、読み取れませんでした').ok, false);
+  eq(parseReply('{"name": "親子丼", ').ok, false);
+  eq(parseReply('{"category":"主菜"}').ok, false); // 料理名がない
+});
+
+test('取り込み: カテゴリーが一覧にないときは「その他」、URLは http(s) だけ', () => {
+  const res = parseReply('{"name":"X","category":"デザート","sourceUrl":"javascript:alert(1)"}');
+  eq([res.data.category, res.data.sourceUrl, res.data.ingredients], ['その他', '', []]);
+});
+
+test('依頼文に材料マスタの名前が入る', () => {
+  const p = buildPrompt(master({}));
+  if (!p.includes('鶏もも肉、卵、玉ねぎ')) throw new Error('マスタの名前が入っていない');
 });
 
 const ok = results.filter((x) => x.ok).length;

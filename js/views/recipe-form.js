@@ -3,6 +3,7 @@ import { get, getAll, put } from '../db.js';
 import { searchIngredients, findExact, normalize, hasKanji } from '../search.js';
 import { esc, uid, CATEGORIES, GROUPS, toast } from '../util.js';
 import { shrinkPhoto, openViewer, MAX_PHOTOS } from '../photo.js';
+import { buildPrompt, parseReply, matchIngredients } from '../import.js';
 
 export async function recipeFormView({ main, setTitle }, id) {
   const [existing, ingredients] = await Promise.all([id ? get('recipes', id) : null, getAll('ingredients')]);
@@ -21,9 +22,23 @@ export async function recipeFormView({ main, setTitle }, id) {
     text: it.ingredientId ? (map.get(it.ingredientId)?.name || '(不明な材料)') : '',
     amountText: it.amountText || '',
     required: it.required !== false,
+    newKana: '',
+    newGroup: '',
   }));
 
   main.innerHTML = `
+    <details class="import-box"${existing ? '' : ' open'}>
+      <summary>Claudeで読み取って入力する</summary>
+      <ol class="import-steps">
+        <li><button type="button" class="btn small" id="copy-prompt">依頼文をコピー</button></li>
+        <li>Claude アプリを開き、依頼文を貼り付けて、レシピの写真(またはURL)と一緒に送る</li>
+        <li>返事の右上のコピーボタンでコピーし、下に貼り付けて「取り込む」</li>
+      </ol>
+      <textarea id="reply" rows="4" placeholder="Claude の返事をここに貼り付け"></textarea>
+      <button type="button" class="btn primary wide" id="do-import">取り込む</button>
+      <p class="muted small">取り込んだ内容は下のフォームに入ります。確認・修正してから保存してください。</p>
+    </details>
+
     <form id="form" class="form" novalidate>
       <label>料理名 <span class="must-mark">必須</span>
         <input name="name" required value="${esc(r.name || '')}" autocomplete="off"></label>
@@ -124,6 +139,10 @@ export async function recipeFormView({ main, setTitle }, id) {
   }
   function drawRows() {
     rowsEl.innerHTML = rows.map(rowHtml).join('');
+    // 取り込んだ材料でマスタにないものは、最初から「新しい材料として追加」を出しておく
+    rows.forEach((row, i) => {
+      if (row.text && !row.ingredientId) showSuggest(rowsEl.children[i], row);
+    });
   }
 
   function showSuggest(rowEl, row) {
@@ -136,8 +155,8 @@ export async function recipeFormView({ main, setTitle }, id) {
         h.aliases && h.aliases.length ? ` <span class="muted small">${esc(h.aliases.join('・'))}</span>` : ''}</button>`).join('')}
       <div class="new-ing">
         <span>「${esc(text)}」を新しい材料として追加:</span>
-        ${hasKanji(text) ? '<input class="new-kana" placeholder="読み(ひらがな)" autocomplete="off">' : ''}
-        <select class="new-group">${GROUPS.map((g) => `<option>${g}</option>`).join('')}</select>
+        ${hasKanji(text) ? `<input class="new-kana" placeholder="読み(ひらがな)" autocomplete="off" value="${esc(row.newKana || '')}">` : ''}
+        <select class="new-group">${GROUPS.map((g) => `<option${g === row.newGroup ? ' selected' : ''}>${g}</option>`).join('')}</select>
         <button type="button" class="btn small new-add">追加</button>
       </div>`;
   }
@@ -203,7 +222,7 @@ export async function recipeFormView({ main, setTitle }, id) {
   });
 
   main.querySelector('#add-row').addEventListener('click', () => {
-    rows.push({ ingredientId: null, text: '', amountText: '', required: true });
+    rows.push({ ingredientId: null, text: '', amountText: '', required: true, newKana: '', newGroup: '' });
     drawRows();
     rowsEl.querySelector('.ing-row:last-child .ing-name').focus();
   });
@@ -248,6 +267,45 @@ export async function recipeFormView({ main, setTitle }, id) {
     await put('recipes', recipe);
     toast('保存しました');
     location.hash = `#/recipe/${encodeURIComponent(recipe.id)}`;
+  });
+
+  // ---- Claude で読み取った内容の取り込み ----
+  main.querySelector('#copy-prompt').addEventListener('click', async () => {
+    const text = buildPrompt(ingredients);
+    try {
+      await navigator.clipboard.writeText(text);
+      toast('依頼文をコピーしました');
+    } catch {
+      // コピーが使えないときは、選択した状態で見せる
+      const ta = main.querySelector('#reply');
+      ta.value = text;
+      ta.select();
+      toast('コピーできませんでした。表示した文を手でコピーしてください');
+    }
+  });
+
+  main.querySelector('#do-import').addEventListener('click', () => {
+    const replyEl = main.querySelector('#reply');
+    const res = parseReply(replyEl.value);
+    if (!res.ok) { alert(res.error); return; }
+    const d = res.data;
+    const hasInput = form.elements.name.value.trim() || rows.some((row) => row.text.trim());
+    if (hasInput && !confirm('入力済みの料理名・材料・手順を、読み取った内容で置き換えます。よろしいですか？')) return;
+
+    form.elements.name.value = d.name;
+    form.elements.category.value = d.category;
+    form.elements.servings.value = d.servings ?? '';
+    form.elements.steps.value = d.steps.join('\n');
+    if (d.sourceUrl && !form.elements.sourceUrl.value.trim()) form.elements.sourceUrl.value = d.sourceUrl;
+    rows.splice(0, rows.length, ...matchIngredients(d.ingredients, ingredients));
+    if (!rows.length) rows.push({ ingredientId: null, text: '', amountText: '', required: true, newKana: '', newGroup: '' });
+    drawRows();
+
+    replyEl.value = '';
+    main.querySelector('.import-box').open = false;
+    const fresh = rows.filter((row) => !row.ingredientId).length;
+    toast(fresh ? `取り込みました。新しい材料が${fresh}つあります` : '取り込みました');
+    form.scrollIntoView({ behavior: 'smooth' });
   });
 
   drawRows();

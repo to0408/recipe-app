@@ -231,3 +231,11 @@ textarea { min-height: auto; }
 .backup .btn { width: 100%; }
 .form label.btn { display: flex; font-weight: normal; }
 .warn-text { color: var(--danger); font-weight: bold; }
+
+/* Claude で読み取って入力 */
+.import-box { margin: 4px 0 16px; border: 1px solid var(--accent); border-radius: 12px; background: var(--accent-soft); padding: 0 12px; }
+.import-box summary { min-height: 48px; display: flex; align-items: center; font-weight: bold; color: var(--accent); cursor: pointer; }
+.import-box[open] { padding-bottom: 12px; }
+.import-steps { padding-left: 1.4em; margin: 0 0 8px; font-size: 0.95rem; }
+.import-steps li { margin-bottom: 6px; }
+.import-box textarea { background: var(--surface); }
