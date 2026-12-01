@@ -17,7 +17,7 @@
 <div id="summary">実行中…</div>
 <ul id="results"></ul>
 <script type="module">
-import { judgeRecipes } from '../js/judge.js';
+import { judgeRecipes, recipesUsing } from '../js/judge.js';
 import { normalize, searchIngredients, findExact, hasKanji } from '../js/search.js';
 import { sortIngredients } from '../js/util.js';
 import { buildBackup, validateBackup, backupFileName } from '../js/backup.js';
@@ -142,6 +142,27 @@ test('検索: 読みでも候補に出る(ぶたこま → 豚こま切れ肉)',
 
 test('漢字の判定', () => {
   eq([hasKanji('玉ねぎ'), hasKanji('キャベツ'), hasKanji('たまねぎ')], [true, false, false]);
+});
+
+// ---- 食材から探す ----
+test('食材から探す: その材料を使うレシピを、作れるかに関係なく全部出す(足りない少ない順)', () => {
+  const karaage = r('karaage', '唐揚げ', ['chicken', 'soy'], [], 5);
+  const salad = r('salad', 'サラダ', ['onion'], ['chicken'], 3);
+  const tamagoyaki = r('tamago', '卵焼き', ['egg'], [], 5);
+  const m = master({ chicken: true, soy: true, onion: false, egg: false });
+  const hits = recipesUsing([oyakodon, karaage, salad, tamagoyaki], m, ['chicken']);
+  eq(hits.map((h) => [h.recipe.id, h.missing.length]), [['karaage', 0], ['salad', 1], ['oyako', 2]]);
+  eq(hits.find((h) => h.recipe.id === 'salad').optionalOnly, ['chicken']);
+});
+
+test('食材から探す: 複数選ぶと、全部を使うレシピだけ', () => {
+  const karaage = r('karaage', '唐揚げ', ['chicken', 'soy'], [], 5);
+  const hits = recipesUsing([oyakodon, karaage], master({}), ['chicken', 'egg']);
+  eq(hits.map((h) => h.recipe.id), ['oyako']);
+});
+
+test('食材から探す: 何も選んでいなければ空', () => {
+  eq(recipesUsing([oyakodon], master({}), []), []);
 });
 
 // ---- 書き出し/読み込み ----

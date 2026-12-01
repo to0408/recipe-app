@@ -53,3 +53,30 @@ export function judgeRecipes(recipes, ingredients, maxMissing) {
   almost.sort((a, b) => a.missing.length - b.missing.length || compareRating(a.recipe, b.recipe));
   return { canMake, almost };
 }
+
+/**
+ * 選んだ材料を「すべて」使うレシピを探す(必須・任意どちらで使っていてもよい)。
+ * 作れるかどうかに関係なく全部返し、足りない必須材料が少ない順 → 評価の高い順に並べる。
+ * @param {object[]} recipes 全レシピ
+ * @param {object[]} ingredients 材料マスタ
+ * @param {string[]} selectedIds 選んだ材料のid
+ * @returns {{recipe: object, missing: object[], optionalOnly: string[]}[]}
+ *   optionalOnly: 選んだ材料のうち、このレシピでは任意として使うもののid
+ */
+export function recipesUsing(recipes, ingredients, selectedIds) {
+  if (!selectedIds.length) return [];
+  const ingredientMap = new Map(ingredients.map((i) => [i.id, i]));
+  const hits = [];
+  for (const recipe of recipes) {
+    const items = recipe.ingredients || [];
+    const used = new Map(items.map((it) => [it.ingredientId, it]));
+    if (!selectedIds.every((id) => used.has(id))) continue;
+    hits.push({
+      recipe,
+      missing: missingRequired(recipe, ingredientMap),
+      optionalOnly: selectedIds.filter((id) => !used.get(id).required),
+    });
+  }
+  hits.sort((a, b) => a.missing.length - b.missing.length || compareRating(a.recipe, b.recipe));
+  return hits;
+}

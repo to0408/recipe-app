@@ -1,7 +1,7 @@
 // オフラインでも開けるようにするための仕組み(Service Worker)
 // アプリのファイルをスマホに保存しておき、電波がなくてもそこから表示する。
 // ファイルを変えたら VERSION の数字を1つ上げる(古い保存分が入れ替わる)。
-const VERSION = 2;
+const VERSION = 3;
 const CACHE = `recipe-app-v${VERSION}`;
 
 const FILES = [

@@ -239,3 +239,15 @@ textarea { min-height: auto; }
 .import-steps { padding-left: 1.4em; margin: 0 0 8px; font-size: 0.95rem; }
 .import-steps li { margin-bottom: 6px; }
 .import-box textarea { background: var(--surface); }
+
+/* 食材から探す(作れる画面) */
+.ing-search { margin: 4px 0 8px; }
+.ing-search .suggest .pick { display: flex; justify-content: space-between; align-items: center; }
+.picked { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.picked:not(:empty) { margin-top: 8px; }
+.picked-chip {
+  min-height: 40px; padding: 0 14px; border-radius: 20px; border: 1px solid var(--accent);
+  background: var(--accent); color: #fff; font: inherit; cursor: pointer;
+}
+.link-btn { min-height: 40px; padding: 0 8px; border: none; background: none; color: var(--muted); text-decoration: underline; font: inherit; cursor: pointer; }
+.ready { margin-top: 6px; font-weight: bold; color: var(--accent); }
