@@ -52,3 +52,13 @@ async function render() {
 
 window.addEventListener('hashchange', render);
 init().then(render);
+
+// オフラインでも開けるようにする(http(s) で開いたときだけ動く)
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  navigator.serviceWorker.register('./sw.js').catch((e) => console.warn('Service Worker の登録に失敗', e));
+}
+
+// 写真や書き出しデータが勝手に消されないよう、ブラウザに「保存を続けて」と頼んでおく
+if (navigator.storage && navigator.storage.persist) {
+  navigator.storage.persisted().then((done) => { if (!done) navigator.storage.persist(); }).catch(() => {});
+}

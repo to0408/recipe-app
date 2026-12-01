@@ -38,6 +38,33 @@ export const get = (store, id) => run(store, 'readonly', (s) => s.get(id));
 export const put = (store, obj) => run(store, 'readwrite', (s) => s.put(obj));
 export const remove = (store, id) => run(store, 'readwrite', (s) => s.delete(id));
 
+/** 全データを取り出す(書き出し用) */
+export async function exportAll() {
+  const [recipes, ingredients, settings] = await Promise.all([getAll('recipes'), getAll('ingredients'), getAll('settings')]);
+  return { recipes, ingredients, settings };
+}
+
+/** 全データを入れ替える(読み込み用)。途中で失敗したら何も変わらない */
+export async function replaceAll({ recipes, ingredients, settings }) {
+  const db = await open();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(['recipes', 'ingredients', 'settings'], 'readwrite');
+    const rs = tx.objectStore('recipes');
+    const is = tx.objectStore('ingredients');
+    const ss = tx.objectStore('settings');
+    rs.clear();
+    is.clear();
+    ss.clear();
+    recipes.forEach((r) => rs.put(r));
+    ingredients.forEach((i) => is.put(i));
+    settings.forEach((s) => ss.put(s));
+    ss.put({ key: 'seeded', value: true }); // 初期材料を入れ直さないように
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error || new Error('読み込みを中止しました'));
+  });
+}
+
 export const DEFAULT_SETTINGS = { maxMissing: 2, serverUrl: '', serverKey: '' };
 
 export async function getSetting(key) {

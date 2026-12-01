@@ -1,11 +1,14 @@
-// 設定画面: maxMissing と 材料マスタの編集
-import { getAll, getSetting, setSetting } from '../db.js';
+// 設定画面: maxMissing、材料マスタの編集、データの書き出し/読み込み
+import { getAll, getSetting, setSetting, exportAll, replaceAll } from '../db.js';
+import { buildBackup, backupFileName, validateBackup } from '../backup.js';
 import { searchIngredients } from '../search.js';
 import { esc, GROUPS, sortIngredients, toast } from '../util.js';
 
 export async function settingsView({ main, setTitle }) {
   setTitle('設定');
-  const [maxMissing, ingredients] = await Promise.all([getSetting('maxMissing'), getAll('ingredients')]);
+  const [maxMissing, ingredients, lastExportAt] = await Promise.all([
+    getSetting('maxMissing'), getAll('ingredients'), getSetting('lastExportAt'),
+  ]);
   const sorted = sortIngredients(ingredients);
 
   main.innerHTML = `
@@ -23,11 +26,64 @@ export async function settingsView({ main, setTitle }) {
       </div>
       <div id="list"></div>
     </section>
-    <p class="muted small">データの書き出し/読み込みと中継サーバーの設定は、次の段階で追加します。</p>`;
+    <section class="form">
+      <h2>データの書き出し/読み込み</h2>
+      <p class="muted small">データはこのスマホ(ブラウザ)の中にだけ保存されています。機種変更やブラウザのデータ削除に備えて、ときどき書き出して Google ドライブなどに置いてください。</p>
+      <p class="small">前回の書き出し: ${lastExportAt ? esc(new Date(lastExportAt).toLocaleString('ja-JP')) : '<span class="warn-text">まだありません</span>'}</p>
+      <div class="backup">
+        <button type="button" class="btn primary" id="export">書き出す(ファイルに保存)</button>
+        <label class="btn" id="import-label">読み込む(今のデータと入れ替え)
+          <input type="file" id="import" accept=".json,application/json" hidden></label>
+      </div>
+    </section>
+    <p class="muted small">中継サーバー(写真の読み取り)の設定は、段階4で追加します。</p>`;
 
   main.querySelector('#max').addEventListener('change', async (e) => {
     await setSetting('maxMissing', Number(e.target.value));
     toast('保存しました');
+  });
+
+  main.querySelector('#export').addEventListener('click', async () => {
+    const now = new Date();
+    const data = buildBackup(await exportAll(), now);
+    const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = backupFileName(now);
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    await setSetting('lastExportAt', now.toISOString());
+    toast(`書き出しました(レシピ${data.recipes.length}件)`);
+    settingsView({ main, setTitle });
+  });
+
+  main.querySelector('#import').addEventListener('change', async (e) => {
+    const file = e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    let parsed;
+    try {
+      parsed = JSON.parse(await file.text());
+    } catch {
+      alert('ファイルを読めませんでした。書き出したファイル(.json)を選んでください。');
+      return;
+    }
+    const check = validateBackup(parsed);
+    if (!check.ok) { alert(check.error); return; }
+    const { recipes, ingredients: ings } = check.data;
+    const when = parsed.exportedAt ? `(${new Date(parsed.exportedAt).toLocaleString('ja-JP')} に書き出し)` : '';
+    if (!confirm(`レシピ${recipes.length}件・材料${ings.length}件のデータ${when}を読み込みます。\n今このアプリにあるデータはすべて消えて、ファイルの内容に入れ替わります。よろしいですか？`)) return;
+    try {
+      await replaceAll(check.data);
+    } catch (err) {
+      console.error(err);
+      alert('読み込みに失敗しました。データは変わっていません。');
+      return;
+    }
+    toast('読み込みました');
+    location.hash = '#/cook';
   });
 
   const list = main.querySelector('#list');

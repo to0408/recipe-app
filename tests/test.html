@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>判定ロジックのテスト</title>
+<title>テスト</title>
+<link rel="icon" href="../icons/icon-192.png">
 <style>
   body { font-family: system-ui, sans-serif; margin: 16px; }
   .pass { color: #1b7f3b; }
@@ -12,13 +13,14 @@
 </style>
 </head>
 <body>
-<h1>判定ロジックのテスト</h1>
+<h1>テスト(判定ロジック・書き出し/読み込み)</h1>
 <div id="summary">実行中…</div>
 <ul id="results"></ul>
 <script type="module">
 import { judgeRecipes } from '../js/judge.js';
 import { normalize, searchIngredients, findExact, hasKanji } from '../js/search.js';
 import { sortIngredients } from '../js/util.js';
+import { buildBackup, validateBackup, backupFileName } from '../js/backup.js';
 
 const results = [];
 function test(name, fn) {
@@ -139,6 +141,45 @@ test('検索: 読みでも候補に出る(ぶたこま → 豚こま切れ肉)',
 
 test('漢字の判定', () => {
   eq([hasKanji('玉ねぎ'), hasKanji('キャベツ'), hasKanji('たまねぎ')], [true, false, false]);
+});
+
+// ---- 書き出し/読み込み ----
+const sample = () => buildBackup({
+  recipes: [oyakodon],
+  ingredients: master({}),
+  settings: [{ key: 'seeded', value: true }, { key: 'maxMissing', value: 3 }],
+}, new Date('2026-12-01T10:00:00+09:00'));
+
+test('書き出し: 内部の印(seeded)は書き出さない', () => {
+  eq(sample().settings, [{ key: 'maxMissing', value: 3 }]);
+});
+
+test('書き出し → そのまま読み込める', () => {
+  const back = JSON.parse(JSON.stringify(sample()));
+  const res = validateBackup(back);
+  eq(res.ok, true);
+  eq([res.data.recipes.length, res.data.ingredients.length], [1, 7]);
+});
+
+test('読み込み: 別のファイルは断る', () => {
+  eq(validateBackup({ foo: 1 }).ok, false);
+  eq(validateBackup([]).ok, false);
+  eq(validateBackup(null).ok, false);
+});
+
+test('読み込み: 新しい版のファイルは断る', () => {
+  eq(validateBackup({ ...sample(), version: 99 }).ok, false);
+});
+
+test('読み込み: 材料マスタにない材料を使うレシピがあれば断る', () => {
+  const bad = { ...sample(), ingredients: master({}).filter((i) => i.id !== 'onion') };
+  const res = validateBackup(bad);
+  eq(res.ok, false);
+  if (!res.error.includes('親子丼')) throw new Error(res.error);
+});
+
+test('書き出しファイル名は日付入り', () => {
+  eq(backupFileName(new Date(2026, 11, 1)), 'recipe-app-backup-20261201.json');
 });
 
 const ok = results.filter((x) => x.ok).length;

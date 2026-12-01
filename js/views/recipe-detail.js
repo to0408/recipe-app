@@ -1,6 +1,7 @@
 // レシピ詳細画面
 import { get, getAll, remove } from '../db.js';
 import { esc, stars, toast } from '../util.js';
+import { openViewer } from '../photo.js';
 
 export async function recipeDetailView({ main, setTitle }, id) {
   const [recipe, ingredients] = await Promise.all([get('recipes', id), getAll('ingredients')]);
@@ -28,6 +29,8 @@ export async function recipeDetailView({ main, setTitle }, id) {
     <div class="detail">
       <div class="card-meta"><span class="badge">${esc(recipe.category)}</span>${stars(recipe.rating)}
         ${recipe.servings ? `<span>${esc(recipe.servings)}人分</span>` : ''}</div>
+      ${recipe.photos && recipe.photos.length ? `<div class="photo-strip">${recipe.photos.map((src, i) =>
+        `<img src="${esc(src)}" alt="写真 ${i + 1}" data-i="${i}">`).join('')}</div>` : ''}
       <h2>材料</h2>
       ${ingRows ? `<ul class="ing-lines">${ingRows}</ul>` : '<p class="muted">材料が登録されていません</p>'}
       ${recipe.steps && recipe.steps.length ? `<h2>手順</h2><ol class="steps">${recipe.steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol>` : ''}
@@ -39,6 +42,14 @@ export async function recipeDetailView({ main, setTitle }, id) {
         <a class="btn primary" href="#/recipe/${encodeURIComponent(recipe.id)}/edit">編集</a>
       </div>
     </div>`;
+
+  const strip = main.querySelector('.photo-strip');
+  if (strip) {
+    strip.addEventListener('click', (e) => {
+      const img = e.target.closest('img');
+      if (img) openViewer(recipe.photos, Number(img.dataset.i));
+    });
+  }
 
   main.querySelector('#del').addEventListener('click', async () => {
     if (!confirm(`「${recipe.name}」を削除しますか？元に戻せません。`)) return;

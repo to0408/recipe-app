@@ -2,6 +2,7 @@
 import { get, getAll, put } from '../db.js';
 import { searchIngredients, findExact, normalize, hasKanji } from '../search.js';
 import { esc, uid, CATEGORIES, GROUPS, toast } from '../util.js';
+import { shrinkPhoto, openViewer, MAX_PHOTOS } from '../photo.js';
 
 export async function recipeFormView({ main, setTitle }, id) {
   const [existing, ingredients] = await Promise.all([id ? get('recipes', id) : null, getAll('ingredients')]);
@@ -39,6 +40,13 @@ export async function recipeFormView({ main, setTitle }, id) {
         <button type="button" class="btn wide" id="add-row">＋材料を追加</button>
       </fieldset>
 
+      <fieldset>
+        <legend>写真 <span class="muted small">本のページや完成写真(${MAX_PHOTOS}枚まで)</span></legend>
+        <div id="photos" class="photo-grid"></div>
+        <label class="btn wide photo-add" id="photo-add">＋写真を追加
+          <input type="file" id="photo-input" accept="image/*" multiple hidden></label>
+      </fieldset>
+
       <label>手順 <span class="muted small">1行に1手順</span>
         <textarea name="steps" rows="6">${esc((r.steps || []).join('\n'))}</textarea></label>
       <label>元のサイトのURL
@@ -59,6 +67,46 @@ export async function recipeFormView({ main, setTitle }, id) {
 
   const form = main.querySelector('#form');
   const rowsEl = main.querySelector('#rows');
+
+  // 写真(縮小済みの data URL の並び)
+  const photos = [...(r.photos || [])];
+  const photosEl = main.querySelector('#photos');
+  const photoInput = main.querySelector('#photo-input');
+  function drawPhotos() {
+    photosEl.innerHTML = photos.map((src, i) => `
+      <div class="photo-thumb">
+        <img src="${esc(src)}" alt="写真 ${i + 1}" data-i="${i}">
+        <button type="button" class="photo-remove" data-i="${i}" aria-label="この写真を削除">×</button>
+      </div>`).join('');
+    main.querySelector('#photo-add').hidden = photos.length >= MAX_PHOTOS;
+  }
+  photosEl.addEventListener('click', (e) => {
+    const rm = e.target.closest('.photo-remove');
+    if (rm) {
+      if (!confirm('この写真を削除しますか？')) return;
+      photos.splice(Number(rm.dataset.i), 1);
+      drawPhotos();
+      return;
+    }
+    const img = e.target.closest('img');
+    if (img) openViewer(photos, Number(img.dataset.i));
+  });
+  photoInput.addEventListener('change', async () => {
+    const files = [...photoInput.files];
+    photoInput.value = '';
+    const room = MAX_PHOTOS - photos.length;
+    if (files.length > room) toast(`写真は${MAX_PHOTOS}枚までです。先頭の${room}枚を追加します`);
+    for (const file of files.slice(0, room)) {
+      try {
+        photos.push(await shrinkPhoto(file));
+        drawPhotos();
+      } catch (err) {
+        console.error(err);
+        toast('この写真は読み込めませんでした');
+      }
+    }
+  });
+  drawPhotos();
 
   function rowHtml(row, i) {
     return `
@@ -191,7 +239,7 @@ export async function recipeFormView({ main, setTitle }, id) {
       })),
       steps: fd.get('steps').split('\n').map((s) => s.trim()).filter(Boolean),
       sourceUrl,
-      photos: existing?.photos || [],
+      photos,
       rating: fd.get('rating') ? Number(fd.get('rating')) : null,
       memo: fd.get('memo').trim(),
       createdAt: existing ? existing.createdAt : now,

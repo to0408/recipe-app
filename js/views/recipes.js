@@ -22,7 +22,8 @@ export async function recipesView({ main, setTitle }) {
     const shown = recipes.filter((r) =>
       (selectedCategory === 'すべて' || r.category === selectedCategory) && (!q || normalize(r.name).includes(q)));
     main.querySelector('#list').innerHTML = shown.length ? shown.map((r) => `
-      <a class="card" href="#/recipe/${encodeURIComponent(r.id)}">
+      <a class="card${r.photos && r.photos.length ? ' has-photo' : ''}" href="#/recipe/${encodeURIComponent(r.id)}">
+        ${r.photos && r.photos.length ? `<img class="card-photo" src="${esc(r.photos[0])}" alt="" loading="lazy">` : ''}
         <div class="card-title">${esc(r.name)}</div>
         <div class="card-meta"><span class="badge">${esc(r.category)}</span>${stars(r.rating)}</div>
       </a>`).join('')

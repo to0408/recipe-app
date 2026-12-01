@@ -1,0 +1,17 @@
+{
+  "name": "献立アプリ",
+  "short_name": "献立",
+  "description": "冷蔵庫の中身から作れるレシピを表示する、自分用のレシピ帳",
+  "lang": "ja",
+  "start_url": "./#/cook",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f6f5f1",
+  "theme_color": "#2e7d5b",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
